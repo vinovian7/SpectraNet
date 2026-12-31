@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"spectra/internal/analyzer"
@@ -192,8 +193,15 @@ func runCLI(filePath string) {
 
 	fmt.Printf("\n--- INDIKATOR SERANGAN TERDETEKSI (%d) ---\n", len(res.Indicators))
 	for idx, ioc := range res.Indicators {
-		fmt.Printf("[%d] %-8s | %-40s | %s\n", idx+1, ioc.Severity, ioc.Title, ioc.MitreAttack)
+		fmt.Printf("[%d] %-8s | [L%d:%-22s] | %-40s | %s\n", idx+1, ioc.Severity, ioc.PainScore, ioc.PainLevel, ioc.Title, ioc.MitreAttack)
 		fmt.Printf("    Tindakan: %s\n", ioc.Recommendation)
+	}
+
+	fmt.Printf("\n[🔺] Pyramid of Pain : L6(TTPs)=%d | L5(Tools)=%d | L4(Artifacts)=%d | L3(Domains)=%d | L2(IPs)=%d | L1(Hashes)=%d\n",
+		res.PyramidSummary.TTPs, res.PyramidSummary.Tools, res.PyramidSummary.NetworkHostArtifacts,
+		res.PyramidSummary.DomainNames, res.PyramidSummary.IPAddresses, res.PyramidSummary.HashValues)
+	if len(res.MultiStageTTPIPs) > 0 {
+		fmt.Printf("[🔥] Active Multi-Stage TTP : %s\n", strings.Join(res.MultiStageTTPIPs, ", "))
 	}
 
 	if res.MaxEntropy > 0 {

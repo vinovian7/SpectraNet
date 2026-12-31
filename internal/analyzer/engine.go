@@ -1,6 +1,9 @@
 package analyzer
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -125,6 +128,11 @@ func (e *Engine) Analyze(filename, sha256Hex string, packets []model.ParsedPacke
 		if len(p.Payload) >= 16 && p.Entropy >= 7.2 {
 			e.checkHighEntropy(p, &rawIndicators)
 		}
+
+		// Deteksi transfer payload biner executable & hitung SHA-256 (Pyramid Level 1: Hash Values)
+		if len(p.Payload) >= 4 {
+			e.checkBinaryPayloadHash(p, &rawIndicators)
+		}
 	}
 
 	result.MaxEntropy = maxEntropy
@@ -150,6 +158,21 @@ func (e *Engine) Analyze(filename, sha256Hex string, packets []model.ParsedPacke
 			})
 		}
 	}
+
+	// ============ MODUL 2 (PYRAMID): MULTI-STAGE TTP CORRELATION ============
+	// Jika satu Source IP memicu >1 taktik MITRE berbeda, tandai sebagai "Active Multi-Stage TTP"
+	// dan naikkan skor risiko RAG (+35 poin per host eskalasi).
+	correlatedTTPs, multiStageIPs := correlateMultiStageTTPs(rawIndicators)
+	if len(correlatedTTPs) > 0 {
+		rawIndicators = append(rawIndicators, correlatedTTPs...)
+		result.MultiStageTTPIPs = multiStageIPs
+	}
+
+	// ============ MODUL 1 (PYRAMID): KLASIFIKASI PYRAMID OF PAIN ============
+	for i := range rawIndicators {
+		ClassifyPainLevel(&rawIndicators[i])
+	}
+	result.PyramidSummary = BuildPyramidSummary(rawIndicators)
 
 	// Konversi flow map ke slice top flows
 	for _, f := range flowMap {
@@ -228,7 +251,7 @@ func (e *Engine) Analyze(filename, sha256Hex string, packets []model.ParsedPacke
 	result.AnalysisDuration = fmt.Sprintf("%.2f ms", float64(time.Since(startTime).Microseconds())/1000.0)
 
 	// ============ MODUL 1: ATTACK GRAPH BUILDER ============
-	result.AttackGraph = e.buildAttackGraph(packets, rawIndicators, attackerIPs, flowMap)
+	result.AttackGraph = e.buildAttackGraph(packets, rawIndicators, attackerIPs, multiStageIPs, flowMap)
 
 	// ============ MODUL 4: BLOCKLIST GENERATOR ============
 	result.BlocklistRules = e.generateBlocklist(attackerIPs, rawIndicators)
@@ -261,9 +284,14 @@ func (e *Engine) Analyze(filename, sha256Hex string, packets []model.ParsedPacke
 }
 
 // ============ MODUL 1: INTERACTIVE ATTACK GRAPH ============
-func (e *Engine) buildAttackGraph(packets []model.ParsedPacket, indicators []model.ThreatIndicator, attackerIPs map[string]bool, flowMap map[string]*model.NetworkFlow) model.AttackGraph {
+func (e *Engine) buildAttackGraph(packets []model.ParsedPacket, indicators []model.ThreatIndicator, attackerIPs map[string]bool, multiStageIPs []string, flowMap map[string]*model.NetworkFlow) model.AttackGraph {
 	nodeMap := make(map[string]*model.AttackGraphNode)
 	edgeMap := make(map[string]*model.AttackGraphEdge)
+
+	multiStageSet := make(map[string]bool)
+	for _, ip := range multiStageIPs {
+		multiStageSet[ip] = true
+	}
 
 	// Kumpulkan set IP yang terkena IOC (target/victim)
 	victimIPs := make(map[string]bool)
@@ -279,9 +307,13 @@ func (e *Engine) buildAttackGraph(packets []model.ParsedPacket, indicators []mod
 		if _, exists := nodeMap[flow.SrcIP]; !exists {
 			role := "normal"
 			color := "#00f2fe"
+			extraTag := ""
 			if attackerIPs[flow.SrcIP] {
 				role = "attacker"
 				color = "#ff0055"
+			}
+			if multiStageSet[flow.SrcIP] {
+				extraTag = " | 🔥 Active Multi-Stage TTP"
 			}
 			nodeMap[flow.SrcIP] = &model.AttackGraphNode{
 				ID:      flow.SrcIP,
@@ -290,7 +322,7 @@ func (e *Engine) buildAttackGraph(packets []model.ParsedPacket, indicators []mod
 				Color:   color,
 				Packets: flow.Packets,
 				IsIOC:   attackerIPs[flow.SrcIP],
-				Tooltip: fmt.Sprintf("IP: %s | Role: %s | Packets: %d", flow.SrcIP, role, flow.Packets),
+				Tooltip: fmt.Sprintf("IP: %s | Role: %s | Packets: %d%s", flow.SrcIP, role, flow.Packets, extraTag),
 			}
 		} else {
 			nodeMap[flow.SrcIP].Packets += flow.Packets
@@ -350,6 +382,42 @@ func (e *Engine) buildAttackGraph(packets []model.ParsedPacket, indicators []mod
 		graph.Edges = append(graph.Edges, *ed)
 	}
 	return graph
+}
+
+// ============ BINARY PAYLOAD HASH (PYRAMID LEVEL 1) ============
+func (e *Engine) checkBinaryPayloadHash(p model.ParsedPacket, indicators *[]model.ThreatIndicator) {
+	isPE := bytes.Contains(p.Payload, []byte("MZ\x90\x00"))
+	isELF := bytes.Contains(p.Payload, []byte("\x7fELF"))
+	if !isPE && !isELF {
+		return
+	}
+
+	binType := "Linux ELF Executable"
+	if isPE {
+		binType = "Windows PE/MZ Executable"
+	}
+
+	sum := sha256.Sum256(p.Payload)
+	hashHex := hex.EncodeToString(sum[:])
+
+	*indicators = append(*indicators, model.ThreatIndicator{
+		ID:             fmt.Sprintf("IOC-HASH-BIN-%d", p.Index),
+		Timestamp:      p.Timestamp,
+		Title:          fmt.Sprintf("Executable Payload SHA-256 Hash Detected (%s)", binType),
+		Description:    fmt.Sprintf("Terdeteksi transfer biner executable (%s) dalam payload paket #%d dengan sidik jari SHA-256.", binType, p.Index),
+		Severity:       model.SeverityHigh,
+		MitreTactic:    "Execution",
+		MitreAttack:    "T1105 - Ingress Tool Transfer",
+		SrcIP:          p.SrcIP,
+		DstIP:          p.DstIP,
+		Protocol:       p.Protocol,
+		ScoreWeight:    20,
+		Entropy:        p.Entropy,
+		EntropyLabel:   pcap.EntropyLabel(p.Entropy),
+		Evidence:       fmt.Sprintf("SHA-256: %s (%s)", hashHex, binType),
+		EvidenceHex:    p.HexDump,
+		Recommendation: fmt.Sprintf("Verifikasi hash SHA-256 (%s) terhadap threat intelligence dan karantina file target.", hashHex[:16]),
+	})
 }
 
 // ============ MODUL 2: SHANNON ENTROPY DETECTION ============
@@ -607,6 +675,16 @@ func (e *Engine) checkHTTPPayload(p model.ParsedPacket, indicators *[]model.Thre
 			weight:    10,
 			recommend: "Blokir User-Agent scanner dan sembunyikan banner versi web server.",
 		},
+		{
+			keyword:   "nmap",
+			title:     "Nmap Reconnaissance / NSE Script Fingerprint",
+			desc:      "Signature Nmap Scripting Engine (NSE) atau banner pemindai Nmap terdeteksi dalam payload jaringan.",
+			tactic:    "Reconnaissance",
+			mitre:     "T1595.002 - Vulnerability Scanning",
+			severity:  model.SeverityHigh,
+			weight:    20,
+			recommend: "Blokir alamat IP sumber dan tinjau aturan pembatasan rate port perimeter.",
+		},
 
 		// Cleartext Credential Leakage
 		{
@@ -679,10 +757,15 @@ func (e *Engine) generateExecutiveSummary(res model.AnalysisResult) string {
 			res.TargetFileName, res.SHA256Checksum[:8], res.AnalysisDuration)
 	}
 
-	return fmt.Sprintf("PERINGATAN TAKTIS: Artefak '%s' menunjukkan tingkat risiko %s (Skor Ancaman: %d/100 — CRITICAL:%d HIGH:%d MEDIUM:%d). Ditemukan %d Indikator Kompromi (IOC) meliputi fase %d Reconnaissance, %d Initial Access/Exploitation, dan %d Exfiltration. Max Entropi Payload: %.2f/8.0. Diperlukan tindakan isolasi darurat terhadap %d host penyerang teridentifikasi.",
+	multiNote := ""
+	if len(res.MultiStageTTPIPs) > 0 {
+		multiNote = fmt.Sprintf(" Korelasi Kill Chain mengonfirmasi %d host berstatus Active Multi-Stage TTP (%s).", len(res.MultiStageTTPIPs), strings.Join(res.MultiStageTTPIPs, ", "))
+	}
+
+	return fmt.Sprintf("PERINGATAN TAKTIS: Artefak '%s' menunjukkan tingkat risiko %s (Skor Ancaman: %d/100 — CRITICAL:%d HIGH:%d MEDIUM:%d). Ditemukan %d Indikator Kompromi (IOC) dengan puncak Pyramid of Pain pada level '%s', meliputi fase %d Reconnaissance, %d Initial Access/Exploitation, dan %d Exfiltration. Max Entropi Payload: %.2f/8.0.%s Diperlukan tindakan isolasi darurat terhadap %d host penyerang teridentifikasi.",
 		res.TargetFileName, res.ThreatLevel, res.ThreatScore,
 		res.RiskBreakdown.CriticalCount, res.RiskBreakdown.HighCount, res.RiskBreakdown.MediumCount,
-		len(res.Indicators),
+		len(res.Indicators), res.PyramidSummary.HighestPainLevel,
 		res.MitreSummary.Reconnaissance, res.MitreSummary.InitialAccess+res.MitreSummary.Execution, res.MitreSummary.Exfiltration,
-		res.MaxEntropy, len(res.BlocklistRules.AttackerIPs))
+		res.MaxEntropy, multiNote, len(res.BlocklistRules.AttackerIPs))
 }

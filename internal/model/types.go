@@ -47,6 +47,9 @@ type ThreatIndicator struct {
 	ScoreWeight    int       `json:"score_weight"`
 	Entropy        float64   `json:"entropy,omitempty"`
 	EntropyLabel   string    `json:"entropy_label,omitempty"`
+	PainLevel      string    `json:"pain_level"`
+	PainScore      int       `json:"pain_score"`
+	PainDifficulty string    `json:"pain_difficulty,omitempty"`
 }
 
 // TimelineEvent merepresentasikan urutan kronologi kejadian insiden
@@ -87,6 +90,19 @@ type MitreMatrixSummary struct {
 	CredentialAccess  int `json:"credential_access"`
 	CommandAndControl int `json:"command_and_control"`
 	Exfiltration      int `json:"exfiltration"`
+}
+
+// PyramidSummary rekapitulasi distribusi temuan IOC pada 6 tingkat Pyramid of Pain
+type PyramidSummary struct {
+	HashValues           int    `json:"hash_values"`
+	IPAddresses          int    `json:"ip_addresses"`
+	DomainNames          int    `json:"domain_names"`
+	NetworkHostArtifacts int    `json:"network_host_artifacts"`
+	Tools                int    `json:"tools"`
+	TTPs                 int    `json:"ttps"`
+	Total                int    `json:"total"`
+	HighestPainScore     int    `json:"highest_pain_score"`
+	HighestPainLevel     string `json:"highest_pain_level"`
 }
 
 // AttackGraphNode merepresentasikan node dalam graf relasi serangan
@@ -226,4 +242,6 @@ type AnalysisResult struct {
 	ActiveRulesCount  int                `json:"active_rules_count"`
 	Playbook          IncidentPlaybook   `json:"playbook"`
 	ExecutiveBriefing ExecutiveBriefing  `json:"executive_briefing"`
+	PyramidSummary    PyramidSummary     `json:"pyramid_summary"`
+	MultiStageTTPIPs  []string           `json:"multi_stage_ttp_ips,omitempty"`
 }

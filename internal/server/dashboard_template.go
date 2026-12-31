@@ -197,6 +197,42 @@ const dashboardHTML = `<!DOCTYPE html>
         .mitre-count { font-size: 16px; font-weight: bold; color: var(--accent-cyan); }
         .mitre-name { font-size: 9px; color: var(--text-muted); text-transform: uppercase; margin-top: 3px; line-height: 1.2; }
 
+        /* ── PYRAMID OF PAIN ── */
+        .pyramid-layout { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: center; }
+        .pyramid-svg-wrap { background: #060e1c; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+        .pyr-tier { cursor: pointer; transition: opacity 0.2s ease; }
+        .pyr-tier polygon { transition: fill 0.35s ease, stroke 0.35s ease, filter 0.35s ease; }
+        .pyr-tier:hover polygon { filter: brightness(1.25); }
+        .pyr-tier.selected polygon { stroke: #ffffff !important; stroke-width: 2.5px !important; }
+        .pyr-legend-list { display: flex; flex-direction: column; gap: 6px; }
+        .pyr-legend-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #09101b; border: 1px solid var(--border); border-radius: 5px;
+            padding: 7px 10px; font-size: 10px; cursor: pointer; transition: 0.2s;
+        }
+        .pyr-legend-item:hover { border-color: var(--accent-cyan); transform: translateX(2px); }
+        .pyr-legend-item.selected { border-color: #ffffff; background: rgba(255,255,255,0.06); }
+        .pyr-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+        .pyr-filter-chip {
+            display: none; align-items: center; gap: 8px;
+            background: rgba(0,242,254,0.12); border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan); padding: 4px 10px; border-radius: 14px;
+            font-size: 10px; font-weight: bold; margin-bottom: 10px; width: fit-content;
+        }
+        .pyr-filter-chip button {
+            background: none; border: none; color: #ffffff; cursor: pointer;
+            font-weight: bold; font-size: 11px; padding: 0 2px;
+        }
+        .pain-pill {
+            display: inline-block; font-size: 9px; font-weight: bold;
+            padding: 1px 6px; border-radius: 3px; margin-left: 5px;
+        }
+        .multistage-banner {
+            display: none; background: rgba(255,0,85,0.12); border: 1px solid var(--accent-red);
+            border-left: 4px solid var(--accent-red); color: #fda4af; border-radius: 6px;
+            padding: 9px 12px; font-size: 11px; margin-bottom: 12px; line-height: 1.4;
+        }
+
         /* ── CHARTS ROW ── */
         .charts-row { display: grid; grid-template-columns: 270px 1fr; gap: 15px; margin-bottom: 20px; }
         .chart-box {
@@ -330,6 +366,7 @@ const dashboardHTML = `<!DOCTYPE html>
         @media (max-width: 1024px) {
             .main-grid { grid-template-columns: 1fr; gap: 16px; }
             .charts-row { grid-template-columns: 1fr; gap: 16px; }
+            .pyramid-layout { grid-template-columns: 1fr; }
             .chart-box { height: 210px; }
         }
         @media (max-width: 768px) {
@@ -374,6 +411,7 @@ const dashboardHTML = `<!DOCTYPE html>
     <div class="mobile-jump-bar" id="mobileJumpBar">
         <a href="#sec-triage"    class="jump-pill">📂 Triase</a>
         <a href="#sec-metrics"   class="jump-pill">📊 Metrik</a>
+        <a href="#sec-pyramid"   class="jump-pill">🔺 Piramida</a>
         <a href="#sec-charts"    class="jump-pill">📈 Visual</a>
         <a href="#sec-graph"     class="jump-pill">🕸️ Graf</a>
         <a href="#sec-ioc"       class="jump-pill">🎯 IOC <span id="iocPillCount" class="pill-count">0</span></a>
@@ -539,6 +577,92 @@ const dashboardHTML = `<!DOCTYPE html>
                 </div>
             </div>
 
+            <!-- Pyramid of Pain (Pure Inline SVG 6-Tier Threat Model) -->
+            <div class="panel" id="sec-pyramid" style="padding:16px 18px; margin-bottom:20px;">
+                <div class="panel-header" style="margin-bottom:10px; padding-bottom:6px;">
+                    <span>🔺 Pyramid of Pain Analysis (Bianco 6-Tier Model)</span>
+                    <span id="pyramidPeakBadge" style="font-size:10px; color:var(--text-muted);">Klik tingkat piramida untuk memfilter IOC</span>
+                </div>
+                <div id="multiStageBanner" class="multistage-banner"></div>
+                <div class="pyramid-layout">
+                    <div class="pyramid-svg-wrap">
+                        <svg id="pyramidSvg" viewBox="0 0 640 330" width="100%" style="display:block; max-height:310px;" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <filter id="pyrGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feGaussianBlur stdDeviation="3.5" result="blur"/>
+                                    <feMerge>
+                                        <feMergeNode in="blur"/>
+                                        <feMergeNode in="SourceGraphic"/>
+                                    </feMerge>
+                                </filter>
+                            </defs>
+                            <!-- Level 6: TTPs (Tough!) -->
+                            <g class="pyr-tier" id="pyr-tier-6" data-pain="TTPs" onclick="filterIOCByPain('TTPs', true)">
+                                <polygon id="pyr-poly-6" points="250,10 390,10 418,58 222,58" fill="#0b1526" stroke="#1e334d" stroke-width="1.5"/>
+                                <text x="320" y="31" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold" font-family="Consolas, monospace" id="pyr-txt-6">TTPs</text>
+                                <text x="320" y="48" text-anchor="middle" fill="#475569" font-size="10" font-family="Consolas, monospace" id="pyr-sub-6">Tough! • 0 IOC</text>
+                            </g>
+                            <!-- Level 5: Tools (Challenging) -->
+                            <g class="pyr-tier" id="pyr-tier-5" data-pain="Tools" onclick="filterIOCByPain('Tools', true)">
+                                <polygon id="pyr-poly-5" points="220,62 420,62 448,110 192,110" fill="#0b1526" stroke="#1e334d" stroke-width="1.5"/>
+                                <text x="320" y="83" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold" font-family="Consolas, monospace" id="pyr-txt-5">Tools</text>
+                                <text x="320" y="100" text-anchor="middle" fill="#475569" font-size="10" font-family="Consolas, monospace" id="pyr-sub-5">Challenging • 0 IOC</text>
+                            </g>
+                            <!-- Level 4: Network/Host Artifacts (Annoying) -->
+                            <g class="pyr-tier" id="pyr-tier-4" data-pain="Network/Host Artifacts" onclick="filterIOCByPain('Network/Host Artifacts', true)">
+                                <polygon id="pyr-poly-4" points="190,114 450,114 478,162 162,162" fill="#0b1526" stroke="#1e334d" stroke-width="1.5"/>
+                                <text x="320" y="135" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold" font-family="Consolas, monospace" id="pyr-txt-4">Network/Host Artifacts</text>
+                                <text x="320" y="152" text-anchor="middle" fill="#475569" font-size="10" font-family="Consolas, monospace" id="pyr-sub-4">Annoying • 0 IOC</text>
+                            </g>
+                            <!-- Level 3: Domain Names (Simple) -->
+                            <g class="pyr-tier" id="pyr-tier-3" data-pain="Domain Names" onclick="filterIOCByPain('Domain Names', true)">
+                                <polygon id="pyr-poly-3" points="160,166 480,166 508,214 132,214" fill="#0b1526" stroke="#1e334d" stroke-width="1.5"/>
+                                <text x="320" y="187" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold" font-family="Consolas, monospace" id="pyr-txt-3">Domain Names</text>
+                                <text x="320" y="204" text-anchor="middle" fill="#475569" font-size="10" font-family="Consolas, monospace" id="pyr-sub-3">Simple • 0 IOC</text>
+                            </g>
+                            <!-- Level 2: IP Addresses (Easy) -->
+                            <g class="pyr-tier" id="pyr-tier-2" data-pain="IP Addresses" onclick="filterIOCByPain('IP Addresses', true)">
+                                <polygon id="pyr-poly-2" points="130,218 510,218 538,266 102,266" fill="#0b1526" stroke="#1e334d" stroke-width="1.5"/>
+                                <text x="320" y="239" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold" font-family="Consolas, monospace" id="pyr-txt-2">IP Addresses</text>
+                                <text x="320" y="256" text-anchor="middle" fill="#475569" font-size="10" font-family="Consolas, monospace" id="pyr-sub-2">Easy • 0 IOC</text>
+                            </g>
+                            <!-- Level 1: Hash Values (Trivial) -->
+                            <g class="pyr-tier" id="pyr-tier-1" data-pain="Hash Values" onclick="filterIOCByPain('Hash Values', true)">
+                                <polygon id="pyr-poly-1" points="100,270 540,270 568,318 72,318" fill="#0b1526" stroke="#1e334d" stroke-width="1.5"/>
+                                <text x="320" y="291" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold" font-family="Consolas, monospace" id="pyr-txt-1">Hash Values</text>
+                                <text x="320" y="308" text-anchor="middle" fill="#475569" font-size="10" font-family="Consolas, monospace" id="pyr-sub-1">Trivial • 0 IOC</text>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="pyr-legend-list" id="pyrLegendList">
+                        <div class="pyr-legend-item" data-pain="TTPs" onclick="filterIOCByPain('TTPs', true)">
+                            <div style="display:flex; align-items:center; gap:8px;"><div class="pyr-dot" style="background:#ef4444;"></div><span><strong>L6: TTPs</strong> <span style="color:#64748b;">(Tough!)</span></span></div>
+                            <span id="pyr-leg-6" style="font-weight:bold; color:#64748b;">0</span>
+                        </div>
+                        <div class="pyr-legend-item" data-pain="Tools" onclick="filterIOCByPain('Tools', true)">
+                            <div style="display:flex; align-items:center; gap:8px;"><div class="pyr-dot" style="background:#f97316;"></div><span><strong>L5: Tools</strong> <span style="color:#64748b;">(Challenging)</span></span></div>
+                            <span id="pyr-leg-5" style="font-weight:bold; color:#64748b;">0</span>
+                        </div>
+                        <div class="pyr-legend-item" data-pain="Network/Host Artifacts" onclick="filterIOCByPain('Network/Host Artifacts', true)">
+                            <div style="display:flex; align-items:center; gap:8px;"><div class="pyr-dot" style="background:#f59e0b;"></div><span><strong>L4: Network/Host Artifacts</strong> <span style="color:#64748b;">(Annoying)</span></span></div>
+                            <span id="pyr-leg-4" style="font-weight:bold; color:#64748b;">0</span>
+                        </div>
+                        <div class="pyr-legend-item" data-pain="Domain Names" onclick="filterIOCByPain('Domain Names', true)">
+                            <div style="display:flex; align-items:center; gap:8px;"><div class="pyr-dot" style="background:#eab308;"></div><span><strong>L3: Domain Names</strong> <span style="color:#64748b;">(Simple)</span></span></div>
+                            <span id="pyr-leg-3" style="font-weight:bold; color:#64748b;">0</span>
+                        </div>
+                        <div class="pyr-legend-item" data-pain="IP Addresses" onclick="filterIOCByPain('IP Addresses', true)">
+                            <div style="display:flex; align-items:center; gap:8px;"><div class="pyr-dot" style="background:#10b981;"></div><span><strong>L2: IP Addresses</strong> <span style="color:#64748b;">(Easy)</span></span></div>
+                            <span id="pyr-leg-2" style="font-weight:bold; color:#64748b;">0</span>
+                        </div>
+                        <div class="pyr-legend-item" data-pain="Hash Values" onclick="filterIOCByPain('Hash Values', true)">
+                            <div style="display:flex; align-items:center; gap:8px;"><div class="pyr-dot" style="background:#0ea5e9;"></div><span><strong>L1: Hash Values</strong> <span style="color:#64748b;">(Trivial)</span></span></div>
+                            <span id="pyr-leg-1" style="font-weight:bold; color:#64748b;">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Charts Row -->
             <div class="charts-row" id="sec-charts">
                 <div class="chart-box">
@@ -584,6 +708,11 @@ const dashboardHTML = `<!DOCTYPE html>
                     <button class="filter-btn f-crit" onclick="filterIOCSeverity('CRITICAL', this)">🔴 Critical (<span id="countFilterCrit">0</span>)</button>
                     <button class="filter-btn f-high" onclick="filterIOCSeverity('HIGH', this)">🟠 High (<span id="countFilterHigh">0</span>)</button>
                     <button class="filter-btn f-med"  onclick="filterIOCSeverity('MEDIUM', this)">🟡 Medium (<span id="countFilterMed">0</span>)</button>
+                </div>
+
+                <div class="pyr-filter-chip" id="pyrActiveFilterChip">
+                    <span id="pyrFilterChipText">🔺 Piramida: ALL</span>
+                    <button onclick="filterIOCByPain('ALL', false)" title="Reset filter piramida">✕</button>
                 </div>
 
                 <input type="text" class="search-box" id="iocSearch" placeholder="🔍 Cari IOC, IP, atau teknik MITRE..." onkeyup="filterIOC()">
@@ -853,6 +982,7 @@ const dashboardHTML = `<!DOCTYPE html>
     let flowsChartInstance = null;
     let currentBLFormat = 'iptables';
     let currentIOCSeverityFilter = 'ALL';
+    let currentIOCPainFilter = 'ALL';
 
     // ── Keyboard Shortcuts (Ctrl+U, Ctrl+D, Alt+W) ──
     window.addEventListener('keydown', (e) => {
@@ -992,6 +1122,9 @@ const dashboardHTML = `<!DOCTYPE html>
         document.getElementById('maxEntropyLabel').innerText = '';
         document.getElementById('graphNodeCount').innerText = '0 nodes';
         document.getElementById('perfBadge').style.display = 'none';
+        currentIOCPainFilter = 'ALL';
+        renderPyramid(null, []);
+        filterIOCByPain('ALL', false);
         updateFilterCounts([]);
         clearGraph();
         if (protoChartInstance) protoChartInstance.destroy();
@@ -1039,6 +1172,10 @@ const dashboardHTML = `<!DOCTYPE html>
             document.getElementById('mitreC2').innerText      = data.mitre_summary.command_and_control || 0;
             document.getElementById('mitreExfil').innerText   = data.mitre_summary.exfiltration || 0;
         }
+
+        // Pyramid of Pain & Multi-Stage TTP
+        currentIOCPainFilter = 'ALL';
+        renderPyramid(data.pyramid_summary, data.multi_stage_ttp_ips || []);
 
         // RAG Risk Gauge
         renderRiskGauge(data);
@@ -1356,6 +1493,113 @@ const dashboardHTML = `<!DOCTYPE html>
         canvas.onmouseleave = () => { graphDragging = null; tooltip.style.display = 'none'; };
     }
 
+    // ════ PYRAMID OF PAIN SVG WIDGET ════
+    const PYRAMID_META = [
+        { score: 6, level: 'TTPs',                   diff: 'Tough!',      key: 'ttps',                   color: '#ef4444', fill: 'rgba(239,68,68,0.24)' },
+        { score: 5, level: 'Tools',                  diff: 'Challenging', key: 'tools',                  color: '#f97316', fill: 'rgba(249,115,22,0.24)' },
+        { score: 4, level: 'Network/Host Artifacts', diff: 'Annoying',    key: 'network_host_artifacts', color: '#f59e0b', fill: 'rgba(245,158,11,0.22)' },
+        { score: 3, level: 'Domain Names',           diff: 'Simple',      key: 'domain_names',           color: '#eab308', fill: 'rgba(234,179,8,0.20)' },
+        { score: 2, level: 'IP Addresses',           diff: 'Easy',        key: 'ip_addresses',           color: '#10b981', fill: 'rgba(16,185,129,0.20)' },
+        { score: 1, level: 'Hash Values',            diff: 'Trivial',     key: 'hash_values',            color: '#0ea5e9', fill: 'rgba(14,165,233,0.20)' }
+    ];
+
+    function getPainColor(score) {
+        const m = PYRAMID_META.find(x => x.score === score);
+        return m ? m.color : '#38bdf8';
+    }
+
+    function renderPyramid(summary, multiStageIPs) {
+        const s = summary || {};
+        const peakBadge = document.getElementById('pyramidPeakBadge');
+        const msBanner = document.getElementById('multiStageBanner');
+
+        if (multiStageIPs && multiStageIPs.length > 0) {
+            msBanner.style.display = 'block';
+            msBanner.innerHTML = '🔥 <strong>ACTIVE MULTI-STAGE TTP DETECTED:</strong> Host penyerang <code style="color:#ffffff; background:#7f1d1d; padding:1px 5px; border-radius:3px;">' +
+                esc(multiStageIPs.join(', ')) + '</code> memicu beberapa taktik MITRE ATT&CK berbeda dalam satu sesi (Skor Risiko RAG dinaikkan).';
+        } else {
+            msBanner.style.display = 'none';
+            msBanner.innerHTML = '';
+        }
+
+        if (s.total && s.total > 0) {
+            peakBadge.innerHTML = 'Puncak Ancaman: <strong style="color:' + getPainColor(s.highest_pain_score) + ';">L' + s.highest_pain_score + ' ' + esc(s.highest_pain_level) + '</strong> (Klik piramida untuk filter)';
+        } else {
+            peakBadge.innerText = 'Klik tingkat piramida untuk memfilter IOC';
+        }
+
+        PYRAMID_META.forEach(tier => {
+            const count = s[tier.key] || 0;
+            const poly = document.getElementById('pyr-poly-' + tier.score);
+            const txt  = document.getElementById('pyr-txt-' + tier.score);
+            const sub  = document.getElementById('pyr-sub-' + tier.score);
+            const leg  = document.getElementById('pyr-leg-' + tier.score);
+
+            if (count > 0) {
+                poly.setAttribute('fill', tier.fill);
+                poly.setAttribute('stroke', tier.color);
+                poly.setAttribute('filter', 'url(#pyrGlow)');
+                txt.setAttribute('fill', '#ffffff');
+                sub.setAttribute('fill', tier.color);
+                sub.textContent = tier.diff + ' • ' + count + ' IOC';
+                if (leg) {
+                    leg.innerText = count + ' IOC';
+                    leg.style.color = tier.color;
+                }
+            } else {
+                poly.setAttribute('fill', '#0b1526');
+                poly.setAttribute('stroke', '#1e334d');
+                poly.removeAttribute('filter');
+                txt.setAttribute('fill', '#64748b');
+                sub.setAttribute('fill', '#475569');
+                sub.textContent = tier.diff + ' • 0 IOC';
+                if (leg) {
+                    leg.innerText = '0';
+                    leg.style.color = '#64748b';
+                }
+            }
+        });
+
+        updatePyramidSelectionUI();
+    }
+
+    function filterIOCByPain(levelName, scrollToTable) {
+        if (levelName !== 'ALL' && currentIOCPainFilter === levelName) {
+            currentIOCPainFilter = 'ALL';
+        } else {
+            currentIOCPainFilter = levelName;
+        }
+        updatePyramidSelectionUI();
+        filterIOC();
+
+        if (scrollToTable && currentIOCPainFilter !== 'ALL') {
+            const iocSec = document.getElementById('sec-ioc');
+            if (iocSec) iocSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function updatePyramidSelectionUI() {
+        document.querySelectorAll('.pyr-tier, .pyr-legend-item').forEach(el => {
+            const p = el.getAttribute('data-pain');
+            if (currentIOCPainFilter !== 'ALL' && p === currentIOCPainFilter) {
+                el.classList.add('selected');
+            } else {
+                el.classList.remove('selected');
+            }
+        });
+
+        const chip = document.getElementById('pyrActiveFilterChip');
+        const chipTxt = document.getElementById('pyrFilterChipText');
+        if (chip && chipTxt) {
+            if (currentIOCPainFilter !== 'ALL') {
+                chip.style.display = 'inline-flex';
+                chipTxt.innerText = '🔺 Filter Piramida: ' + currentIOCPainFilter;
+            } else {
+                chip.style.display = 'none';
+            }
+        }
+    }
+
     // ════ IOC FILTER BAR ════
     function updateFilterCounts(indicators) {
         let crit = 0, high = 0, med = 0;
@@ -1399,11 +1643,18 @@ const dashboardHTML = `<!DOCTYPE html>
                 eBadge = '<span style="color:' + ec + '; font-size:9px; font-weight:bold;">H=' + ind.entropy.toFixed(2) + '</span>';
             }
 
+            let painBadge = '';
+            if (ind.pain_level) {
+                const pc = getPainColor(ind.pain_score || 0);
+                painBadge = '<span class="pain-pill" style="background:' + pc + '22; color:' + pc + '; border:1px solid ' + pc + ';">L' + (ind.pain_score||'-') + ': ' + esc(ind.pain_level) + '</span>';
+            }
+
             const tr = document.createElement('tr');
             tr.setAttribute('data-severity', ind.severity);
+            tr.setAttribute('data-pain', ind.pain_level || '');
             tr.innerHTML =
                 '<td><span style="color:' + sc + '; font-weight:bold;">[' + ind.severity + ']</span></td>' +
-                '<td><strong>' + esc(ind.title) + '</strong><br><small style="color:var(--text-muted);">' + esc(ind.description) + '</small></td>' +
+                '<td><strong>' + esc(ind.title) + '</strong>' + painBadge + '<br><small style="color:var(--text-muted);">' + esc(ind.description) + '</small></td>' +
                 '<td style="font-size:10px;">' + (ind.src_ip||'-') + ' &rarr; ' + (ind.dst_ip||'-') + '</td>' +
                 '<td>' + (eBadge || '<span style="color:var(--text-muted); font-size:9px;">N/A</span>') + '</td>' +
                 '<td style="color:var(--accent-cyan); font-size:10px;">' + esc(ind.mitre_attack) + '</td>' +
@@ -1413,10 +1664,11 @@ const dashboardHTML = `<!DOCTYPE html>
             const card = document.createElement('div');
             card.className = 'ioc-card-item';
             card.setAttribute('data-severity', ind.severity);
+            card.setAttribute('data-pain', ind.pain_level || '');
             card.style.borderLeftColor = sc;
             card.innerHTML =
                 '<div class="ioc-card-header">' +
-                '  <span class="ioc-badge-sev" style="background:' + sbg + '; color:' + sc + '; border:1px solid ' + sc + ';">' + ind.severity + '</span>' +
+                '  <div><span class="ioc-badge-sev" style="background:' + sbg + '; color:' + sc + '; border:1px solid ' + sc + ';">' + ind.severity + '</span>' + painBadge + '</div>' +
                 '  <span style="font-size:10px; color:var(--accent-cyan); font-weight:bold;">' + esc(ind.mitre_attack) + '</span>' +
                 '</div>' +
                 '<div class="ioc-card-title">' + esc(ind.title) + '</div>' +
@@ -1428,21 +1680,26 @@ const dashboardHTML = `<!DOCTYPE html>
                 '<button onclick="inspectEvidence(' + idx + ')" class="btn btn-outline" style="margin-top:6px; padding:9px; font-size:11px;">🔍 Periksa Bukti Forensik</button>';
             iocCards.appendChild(card);
         });
+        filterIOC();
     }
 
     function filterIOC() {
         const q = document.getElementById('iocSearch').value.toLowerCase();
         document.querySelectorAll('#iocTableBody tr').forEach(r => {
             const sev = r.getAttribute('data-severity') || 'ALL';
+            const pain = r.getAttribute('data-pain') || '';
             const matchSev = (currentIOCSeverityFilter === 'ALL' || sev === currentIOCSeverityFilter);
+            const matchPain = (currentIOCPainFilter === 'ALL' || pain === currentIOCPainFilter);
             const matchText = r.innerText.toLowerCase().includes(q);
-            r.style.display = (matchSev && matchText) ? '' : 'none';
+            r.style.display = (matchSev && matchPain && matchText) ? '' : 'none';
         });
         document.querySelectorAll('#iocCardsContainer .ioc-card-item').forEach(c => {
             const sev = c.getAttribute('data-severity') || 'ALL';
+            const pain = c.getAttribute('data-pain') || '';
             const matchSev = (currentIOCSeverityFilter === 'ALL' || sev === currentIOCSeverityFilter);
+            const matchPain = (currentIOCPainFilter === 'ALL' || pain === currentIOCPainFilter);
             const matchText = c.innerText.toLowerCase().includes(q);
-            c.style.display = (matchSev && matchText) ? '' : 'none';
+            c.style.display = (matchSev && matchPain && matchText) ? '' : 'none';
         });
     }
 
@@ -1717,15 +1974,19 @@ const dashboardHTML = `<!DOCTYPE html>
         if (!currentAnalysis || !currentAnalysis.indicators || !currentAnalysis.indicators[idx]) return;
         const ioc = currentAnalysis.indicators[idx];
         document.getElementById('modalTitle').innerText = ioc.title + ' // FORENSIC EVIDENCE DUMP';
-        document.getElementById('modalSubtitle').innerText = 'Flow: ' + ioc.src_ip + ' -> ' + ioc.dst_ip + ' | MITRE: ' + ioc.mitre_attack;
+        document.getElementById('modalSubtitle').innerText = 'Flow: ' + ioc.src_ip + ' -> ' + ioc.dst_ip + ' | MITRE: ' + ioc.mitre_attack + (ioc.pain_level ? ' | Pyramid: L' + ioc.pain_score + ' ' + ioc.pain_level + ' (' + (ioc.pain_difficulty||'') + ')' : '');
 
         const eb = document.getElementById('modalEntropyBadge');
+        let badgesHtml = '';
         if (ioc.entropy > 0) {
             const ec = ioc.entropy >= 7.2 ? '#ef4444' : (ioc.entropy >= 6.0 ? '#f97316' : '#10b981');
-            eb.innerHTML = '<span style="background:' + ec + '22; color:' + ec + '; border:1px solid ' + ec + '; padding:4px 12px; border-radius:4px; font-size:11px; font-weight:bold;">Shannon Entropy: ' + ioc.entropy.toFixed(4) + ' / 8.0 — ' + (ioc.entropy_label||'') + '</span>';
-        } else {
-            eb.innerHTML = '';
+            badgesHtml += '<span style="background:' + ec + '22; color:' + ec + '; border:1px solid ' + ec + '; padding:4px 12px; border-radius:4px; font-size:11px; font-weight:bold; margin-right:8px;">Shannon Entropy: ' + ioc.entropy.toFixed(4) + ' / 8.0 — ' + (ioc.entropy_label||'') + '</span>';
         }
+        if (ioc.pain_level) {
+            const pc = getPainColor(ioc.pain_score || 0);
+            badgesHtml += '<span style="background:' + pc + '22; color:' + pc + '; border:1px solid ' + pc + '; padding:4px 12px; border-radius:4px; font-size:11px; font-weight:bold;">🔺 Pyramid L' + (ioc.pain_score||'-') + ': ' + esc(ioc.pain_level) + ' (' + esc(ioc.pain_difficulty||'') + ')</span>';
+        }
+        eb.innerHTML = badgesHtml;
 
         document.getElementById('modalHexDump').innerText = ioc.evidence_hex || ('Evidence: ' + ioc.evidence + '\n\nRecommendation:\n' + ioc.recommendation);
         document.getElementById('inspectorModal').style.display = 'flex';

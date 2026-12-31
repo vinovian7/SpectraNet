@@ -48,6 +48,9 @@ func GenerateSTIX21Bundle(res model.AnalysisResult) ([]byte, error) {
 		"description":         "Swift Packet Extraction & Cyber Threat Rapid Analyzer — Air-Gapped Forensic Platform",
 		"created":             now,
 		"modified":            now,
+		"extensions": map[string]interface{}{
+			"x-spectra-pyramid-summary": res.PyramidSummary,
+		},
 	}
 	objects = append(objects, identity)
 
@@ -82,6 +85,11 @@ func GenerateSTIX21Bundle(res model.AnalysisResult) ([]byte, error) {
 				"x-spectra-entropy": map[string]interface{}{
 					"entropy_score": ind.Entropy,
 					"entropy_label": ind.EntropyLabel,
+				},
+				"x-spectra-pain-level": map[string]interface{}{
+					"pain_score":      ind.PainScore,
+					"pain_level":      ind.PainLevel,
+					"pain_difficulty": ind.PainDifficulty,
 				},
 			},
 		}
@@ -285,12 +293,30 @@ func GenerateTacticalHTMLDossier(res model.AnalysisResult, outputPath string) er
 				entColor, entColor, entColor, ind.Entropy)
 		}
 
+		painBadge := ""
+		if ind.PainLevel != "" {
+			painColors := map[int]string{
+				1: "#0ea5e9",
+				2: "#10b981",
+				3: "#eab308",
+				4: "#f59e0b",
+				5: "#f97316",
+				6: "#ef4444",
+			}
+			pc := painColors[ind.PainScore]
+			if pc == "" {
+				pc = "#38bdf8"
+			}
+			painBadge = fmt.Sprintf(`<span style="background:%s22; color:%s; border:1px solid %s; padding:2px 6px; border-radius:3px; font-size:10px; margin-left:6px;">L%d: %s (%s)</span>`,
+				pc, pc, pc, ind.PainScore, html.EscapeString(ind.PainLevel), html.EscapeString(ind.PainDifficulty))
+		}
+
 		iocRows.WriteString(fmt.Sprintf(`
 		<tr style="border-bottom: 1px solid #1e293b;">
 			<td style="padding: 10px; font-family: monospace; color: #94a3b8;">#%d</td>
 			<td style="padding: 10px; font-weight: bold; color: %s;">%s</td>
 			<td style="padding: 10px;">
-				<div style="font-weight: bold; color: #f1f5f9;">%s%s</div>
+				<div style="font-weight: bold; color: #f1f5f9;">%s%s%s</div>
 				<div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">%s</div>
 				<div style="font-size: 11px; color: #38bdf8; margin-top: 4px;"><strong>Rekomendasi:</strong> %s</div>
 			</td>
@@ -302,6 +328,7 @@ func GenerateTacticalHTMLDossier(res model.AnalysisResult, outputPath string) er
 			html.EscapeString(string(ind.Severity)),
 			html.EscapeString(ind.Title),
 			entropyBadge,
+			painBadge,
 			html.EscapeString(ind.Description),
 			html.EscapeString(ind.Recommendation),
 			html.EscapeString(ind.SrcIP),
@@ -345,6 +372,42 @@ func GenerateTacticalHTMLDossier(res model.AnalysisResult, outputPath string) er
 			float64(f.Bytes)/1024.0,
 		))
 	}
+
+	// Pyramid of Pain section
+	pyramidTiers := []struct {
+		Level int
+		Name  string
+		Diff  string
+		Count int
+		Color string
+	}{
+		{6, "TTPs", "Tough!", res.PyramidSummary.TTPs, "#ef4444"},
+		{5, "Tools", "Challenging", res.PyramidSummary.Tools, "#f97316"},
+		{4, "Network/Host Artifacts", "Annoying", res.PyramidSummary.NetworkHostArtifacts, "#f59e0b"},
+		{3, "Domain Names", "Simple", res.PyramidSummary.DomainNames, "#eab308"},
+		{2, "IP Addresses", "Easy", res.PyramidSummary.IPAddresses, "#10b981"},
+		{1, "Hash Values", "Trivial", res.PyramidSummary.HashValues, "#0ea5e9"},
+	}
+	var pyrSb strings.Builder
+	pyrSb.WriteString(`<div style="font-size: 12px; font-weight: bold; color: #38bdf8; margin-bottom: 8px;">DISTRIBUSI PYRAMID OF PAIN (BIANCO 6-TIER MODEL):</div>`)
+	if len(res.MultiStageTTPIPs) > 0 {
+		pyrSb.WriteString(fmt.Sprintf(`<div style="background:#ef444422; border:1px solid #ef4444; color:#fca5a5; padding:8px 12px; border-radius:4px; font-size:11px; margin-bottom:10px;"><strong>🔥 ACTIVE MULTI-STAGE TTP DETECTED:</strong> Host penyerang %s terdeteksi memicu beberapa taktik MITRE berbeda secara beruntun!</div>`, html.EscapeString(strings.Join(res.MultiStageTTPIPs, ", "))))
+	}
+	pyrSb.WriteString(`<div class="mitre-bar" style="margin-bottom:25px;">`)
+	for _, t := range pyramidTiers {
+		borderCol := "#1e293b"
+		valCol := "#64748b"
+		bgCol := "#131d31"
+		if t.Count > 0 {
+			borderCol = t.Color
+			valCol = t.Color
+			bgCol = t.Color + "18"
+		}
+		pyrSb.WriteString(fmt.Sprintf(`<div class="mitre-badge" style="border-color:%s; background:%s;"><div class="mitre-val" style="color:%s;">%d</div><div class="mitre-name" style="color:#e2e8f0; font-weight:bold;">L%d: %s</div><div style="font-size:8px; color:#94a3b8; margin-top:2px;">%s</div></div>`,
+			borderCol, bgCol, valCol, t.Count, t.Level, html.EscapeString(t.Name), html.EscapeString(t.Diff)))
+	}
+	pyrSb.WriteString(`</div>`)
+	pyramidSection := pyrSb.String()
 
 	// Blocklist section
 	blocklistSection := ""
@@ -560,6 +623,8 @@ func GenerateTacticalHTMLDossier(res model.AnalysisResult, outputPath string) er
 			</div>
 		</div>
 
+		%s
+
 		<h3 style="color: #38bdf8; border-bottom: 1px solid #1e293b; padding-bottom: 6px; font-size: 14px;">1. INDIKATOR SERANGAN TERIDENTIFIKASI (IOC)</h3>
 		<div class="table-responsive">
 			<table>
@@ -641,6 +706,7 @@ func GenerateTacticalHTMLDossier(res model.AnalysisResult, outputPath string) er
 		res.MitreSummary.CredentialAccess,
 		res.MitreSummary.CommandAndControl,
 		res.MitreSummary.Exfiltration,
+		pyramidSection,
 		iocRows.String(),
 		flowRows.String(),
 		timelineRows.String(),

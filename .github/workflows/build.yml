@@ -1,0 +1,58 @@
+name: SPECTRA Pure Go Build & Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Pure Go Vet, Test & Cross-Compile (CGO_ENABLED=0)
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+
+      - name: Verify Go environment
+        run: go version && go env CGO_ENABLED
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run unit tests
+        run: go test -v ./...
+
+      - name: Cross-compile static binaries (5 platforms)
+        run: |
+          mkdir -p bin
+          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o bin/spectra-windows-amd64.exe ./cmd/spectra
+          GOOS=linux   GOARCH=amd64 go build -ldflags "-s -w" -o bin/spectra-linux-amd64 ./cmd/spectra
+          GOOS=linux   GOARCH=arm64 go build -ldflags "-s -w" -o bin/spectra-linux-arm64 ./cmd/spectra
+          GOOS=darwin  GOARCH=amd64 go build -ldflags "-s -w" -o bin/spectra-darwin-amd64 ./cmd/spectra
+          GOOS=darwin  GOARCH=arm64 go build -ldflags "-s -w" -o bin/spectra-darwin-arm64 ./cmd/spectra
+          ls -lh bin/
+
+      - name: Verify Linux binary execution & CLI triage
+        run: |
+          ./bin/spectra-linux-amd64 -file attack_sample.pcap
+          test -f triage_result.json
+          test -f triage_dossier.html
+
+      - name: Upload compiled standalone binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: spectra-standalone-binaries
+          path: bin/
+          retention-days: 30

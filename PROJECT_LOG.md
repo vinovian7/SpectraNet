@@ -15,7 +15,7 @@
 | **Ukuran Biner** | **~8.3 MB** (Standalone Single Executable) |
 | **Port Default** | **8888** (Web Dashboard / API) &bull; **2222** (SSH Tactical Gateway) |
 | **Status Build** | ✅ **Clean Compile** (`go vet` 0 warnings, cross-platform bin ready) |
-| **Terakhir Diperbarui** | **06 November 2026** |
+| **Terakhir Diperbarui** | **31 Desember 2026** |
 
 ---
 
@@ -87,6 +87,7 @@ d:\hackathon\
 | **Benchmark Suite & HUD Metrics**| ✅ Selesai | `cmd/spectra/main.go` | Flag `-benchmark` (>15,000 pkts/sec throughput evaluation) |
 | **Embedded SSH Gateway** | ✅ Selesai | `internal/sshserver/server.go` | Port 2222 direct terminal pipe `< file.pcap` |
 | **Standalone Dossier HTML/PDF** | ✅ Selesai | `internal/report/dossier.go` | 1-Click laporan cetak/PDF berstandar audit forensik |
+| **Pyramid of Pain & Multi-Stage TTP** | ✅ Selesai | `internal/analyzer/pyramid.go`<br>`internal/server/dashboard_template.go`<br>`internal/report/dossier.go` | Klasifikasi 6 level (Hash -> TTPs), korelasi Multi-Stage Kill Chain, SVG piramida interaktif, & STIX `x-spectra-pain-level` |
 
 ---
 
@@ -143,4 +144,6 @@ build_all.bat
 | **04 Nov 2026, 11:05** | Antigravity AI | Integrasi Fitur 4: Executive War-Room Briefing Generator (Narasi ramah orang awam, penilaian dampak bisnis, 1-klik copy WhatsApp/Email Direksi, modal interaktif, dossier update). | `internal/model/types.go`<br>`internal/analyzer/briefing.go`<br>`internal/analyzer/engine.go`<br>`internal/server/ui.go`<br>`internal/server/dashboard_template.go`<br>`internal/report/dossier.go` | ✅ Sukses compile `spectra.exe`, verifikasi CLI `attack_sample.pcap` & `triage_dossier.html`. |
 | **04 Nov 2026, 11:20** | Antigravity AI | Perbaikan launcher `start_spectra.bat` (mencegah force close, auto-launch browser, graceful offline fallback), dan optimasi empty state modal briefing di Dashboard. | `start_spectra.bat`<br>`internal/server/dashboard_template.go`<br>`spectra.exe` | ✅ `go vet` lulus 0 warnings, biner terkompilasi ulang dan stabil. |
 | **06 Nov 2026, 07:30** | Antigravity AI | Pembuatan sistem kolaborasi Git multi-developer & multi-agent: Master progress log (`PROJECT_LOG.md`), aturan otonom agent (`.agent/rules/collab-log.md`, `AGENT.md`, `.cursorrules`), dan `.gitignore`. | `PROJECT_LOG.md`<br>`.agent/rules/collab-log.md`<br>`AGENT.md`<br>`.cursorrules`<br>`.gitignore` | ✅ Terintegrasi siap sinkronisasi Git antar rumah. |
+| **31 Des 2026, 17:26** | Antigravity AI | Integrasi kerangka kerja **Pyramid of Pain** 6 tingkat (Hash Values, IP Addresses, Domain Names, Network/Host Artifacts, Tools, TTPs), deteksi korelasi **Active Multi-Stage TTP** (+RAG score boost), widget **SVG Piramida Interaktif** di Dashboard (filter klik per level), distribusi Piramida di Dossier HTML, serta properti STIX 2.1 `x-spectra-pain-level`. | `internal/model/types.go`<br>`internal/analyzer/pyramid.go`<br>`internal/analyzer/engine.go`<br>`internal/analyzer/pyramid_test.go`<br>`internal/report/dossier.go`<br>`internal/report/dossier_test.go`<br>`internal/server/dashboard_template.go`<br>`cmd/spectra/main.go` | ✅ `go vet ./...`, `go test -v ./...` (3/3 PASS), JS syntax check OK, `go build -ldflags "-s -w"` (8.40 MB), CLI test `attack_sample.pcap` OK. |
+| **31 Des 2026, 17:32** | Antigravity AI | Penambahan workflow GitHub Actions CI/CD (`.github/workflows/build.yml`) dan `.gitattributes` untuk menjalankan `go vet`, `go test`, cross-compile 5 platform (`CGO_ENABLED=0`), dan smoke-test CLI otomatis saat push ke GitHub. | `.github/workflows/build.yml`<br>`.gitattributes`<br>`PROJECT_LOG.md` | ✅ `go test ./...` lulus dan siap push ke `origin/main`. |
 <!-- [AI AGENT: TAMBAHKAN ENTRI SESI ANDA DI BAWAH INI SECARA OTOMATIS] -->
